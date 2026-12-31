@@ -7,9 +7,17 @@ const ctx = canvas.getContext('2d');
 const state = {
   media: [], clips: [], overlays: [], selectedId: null,
   time: 0, playing: false, lastTick: 0, ratio: '9:16',
-  music: null, demo: false, exporting: false,
+  music: null, demo: false, exporting: false, zoom: 42,
 };
 let uid = 1;
+const history = { undo: [], redo: [] };
+const svgIcon = (n) => '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
+function snapshot() { return JSON.stringify({ clips: state.clips, overlays: state.overlays, selectedId: state.selectedId }); }
+function pushHistory() { history.undo.push(snapshot()); if (history.undo.length > 60) history.undo.shift(); history.redo = []; syncHistoryButtons(); }
+function restore(s) { const d = JSON.parse(s); state.clips = d.clips; state.overlays = d.overlays; state.selectedId = d.selectedId; renderTimeline(); renderOverlays(); syncProps(); draw(); }
+function undo() { if (!history.undo.length) return; history.redo.push(snapshot()); restore(history.undo.pop()); syncHistoryButtons(); }
+function redo() { if (!history.redo.length) return; history.undo.push(snapshot()); restore(history.redo.pop()); syncHistoryButtons(); }
+function syncHistoryButtons() { const u = $('btnUndo'), r = $('btnRedo'); if (u) u.disabled = !history.undo.length; if (r) r.disabled = !history.redo.length; }
 const filters = {
   none: 'none', vivid: 'saturate(1.45) contrast(1.12)', warm: 'sepia(.35) saturate(1.3) hue-rotate(-8deg)',
   cool: 'saturate(1.1) hue-rotate(12deg) brightness(1.03)', bw: 'grayscale(1) contrast(1.1)',
@@ -47,21 +55,21 @@ function addFiles(files) {
     makeMedia(file); added++;
   }
   renderBin();
-  if (added) setStatus(added + ' media masuk. Tekan ＋ pada media untuk memasukkannya ke timeline.');
+  if (added) setStatus(added + ' media masuk. Tekan tombol + pada media untuk memasukkannya ke timeline.');
 }
 
 function renderBin() {
   const bin = $('mediaBin');
-  if (!state.media.length) { bin.innerHTML = '<p class="empty">Belum ada media. Impor video pertamamu, lalu tekan ＋ untuk masuk timeline.</p>'; return; }
+  if (!state.media.length) { bin.innerHTML = '<p class="empty">Belum ada media. Impor video pertamamu, lalu tekan tombol + untuk masuk timeline.</p>'; return; }
   bin.innerHTML = '';
   for (const item of state.media) {
     const div = document.createElement('div'); div.className = 'media-item';
     const thumb = item.type === 'video' ? '<video src="' + item.url + '" muted preload="metadata"></video>'
-      : item.type === 'image' ? '<img src="' + item.url + '" alt="">' : '<div class="thumb-audio">♪</div>';
+      : item.type === 'image' ? '<img src="' + item.url + '" alt="">' : '<div class="thumb-audio">' + svgIcon('music') + '</div>';
     div.innerHTML = thumb + '<div><p></p><small>' + item.type + (item.duration ? ' • ' + U.formatTime(item.duration) : '') + '</small></div>';
     div.querySelector('p').textContent = item.name;
     const btn = document.createElement('button');
-    btn.textContent = item.type === 'audio' ? '♪' : '＋';
+    btn.innerHTML = svgIcon(item.type === 'audio' ? 'music' : 'plus');
     btn.title = item.type === 'audio' ? 'Jadikan musik latar' : 'Tambah ke timeline';
     btn.onclick = () => item.type === 'audio' ? setMusic(item) : addClip(item);
     div.appendChild(btn); bin.appendChild(div);
@@ -69,7 +77,7 @@ function renderBin() {
 }
 
 function addClip(item) {
-  state.demo = false;
+  pushHistory(); state.demo = false;
   const duration = item.type === 'image' ? 3 : (item.duration || 5);
   const clip = {
     id: uid++, mediaId: item.id, name: item.name, type: item.type, url: item.url,
@@ -82,17 +90,28 @@ function addClip(item) {
 function setMusic(item) {
   if (state.music) state.music.el.pause();
   state.music = { name: item.name, url: item.url, el: item.el };
-  $('musicName').textContent = '♪ ' + item.name;
-  $('audioLane').textContent = '♪ Musik latar: ' + item.name;
+  $('musicName').textContent = item.name;
+  $('audioLane').innerHTML = svgIcon('music') + '<span></span>'; $('audioLane').querySelector('span').textContent = 'Musik latar: ' + item.name;
   setStatus('Musik latar dipasang: ' + item.name);
 }
 
+function renderRuler() {
+  const box = $('rulerLabels'); if (!box) return; box.innerHTML = '';
+  const dur = Math.max(total(), 1);
+  const step = dur <= 12 ? 1 : dur <= 60 ? 5 : dur <= 300 ? 30 : 60;
+  for (let t = 0; t <= dur; t += step) {
+    const s = document.createElement('span');
+    s.style.left = (t / dur * 100) + '%'; s.textContent = U.formatTime(t);
+    box.appendChild(s);
+  }
+}
 function renderTimeline() {
+  renderRuler(); renderTextLane();
   const tl = $('timeline');
   $('timelineInfo').textContent = state.clips.length + ' klip • ' + U.formatTime(total());
   if (!state.clips.length) { tl.innerHTML = '<p class="empty">Timeline kosong — tambahkan media dari panel kiri.</p>'; return; }
   tl.innerHTML = '';
-  const pxPerSec = 42;
+  const pxPerSec = state.zoom;
   for (const clip of state.clips) {
     const btn = document.createElement('button');
     btn.className = 'clip' + (clip.id === state.selectedId ? ' selected' : '');
@@ -115,8 +134,8 @@ function syncProps() {
   $('trimOut').max = clip.duration; $('trimOut').value = clip.trimOut;
   $('trimInVal').textContent = U.formatTime(clip.trimIn);
   $('trimOutVal').textContent = U.formatTime(clip.trimOut);
-  $('speed').value = String(clip.speed); $('filter').value = clip.filter;
-  $('clipVolume').value = Math.round(clip.volume * 100);
+  $('speed').value = String(clip.speed); document.querySelectorAll('[data-filter]').forEach(b => b.classList.toggle('active', b.dataset.filter === clip.filter));
+  $('clipVolume').value = Math.round(clip.volume * 100); $('clipVolumeVal').textContent = Math.round(clip.volume * 100) + '%';
   $('imageDuration').value = clip.duration;
   $('imageDuration').disabled = clip.type !== 'image';
 }
@@ -138,7 +157,7 @@ function drawDemo(t) {
   ctx.beginPath(); ctx.moveTo(0, canvas.height * .78);
   for (let x = 0; x <= canvas.width; x += 40) ctx.lineTo(x, canvas.height * .78 - Math.abs(Math.sin(x * .01 + t * .4)) * canvas.height * .12);
   ctx.lineTo(canvas.width, canvas.height); ctx.lineTo(0, canvas.height); ctx.fill();
-  ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+  ctx.setTransform(1,0,0,1,0,0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
   ctx.font = '900 ' + Math.round(canvas.width * .11) + 'px system-ui';
   ctx.fillText('GANCET', canvas.width / 2, canvas.height * .52);
   ctx.font = '600 ' + Math.round(canvas.width * .045) + 'px system-ui';
@@ -153,7 +172,7 @@ function draw() {
       const g = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
       g.addColorStop(0, '#16283f'); g.addColorStop(1, '#0d3b2e');
       ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+      ctx.setTransform(1,0,0,1,0,0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
       ctx.font = '900 ' + Math.round(canvas.width * .1) + 'px system-ui';
       ctx.fillText('GANCET', canvas.width / 2, canvas.height * .47);
       ctx.font = '500 ' + Math.round(canvas.width * .04) + 'px system-ui'; ctx.fillStyle = '#c9d6e8';
@@ -187,7 +206,7 @@ function updateTransport() {
   $('timeLabel').textContent = U.formatTime(state.time) + ' / ' + U.formatTime(dur);
   $('seek').value = dur ? Math.round(state.time / dur * 1000) : 0;
   $('playhead').style.left = (dur ? state.time / dur * 100 : 0) + '%';
-  $('btnPlay').textContent = state.playing ? '❚❚' : '▶';
+  $('btnPlay').innerHTML = svgIcon(state.playing ? 'pause' : 'play');
 }
 
 function syncMediaPlayback() {
@@ -236,6 +255,7 @@ function pause() { state.playing = false; syncMediaPlayback(); draw(); }
 function splitAtPlayhead() {
   const loc = state.clips.length ? U.locate(state.clips, state.time) : null;
   if (!loc || loc.offset < 0.15 || loc.offset > loc.duration - 0.15) { setStatus('Geser playhead ke tengah klip dulu untuk membelah.'); return; }
+  pushHistory();
   const clip = loc.clip;
   const cutSource = clip.trimIn + loc.offset * clip.speed;
   const right = { ...clip, id: uid++, trimIn: cutSource };
@@ -244,18 +264,32 @@ function splitAtPlayhead() {
   renderTimeline(); syncProps(); draw(); setStatus('Klip dibelah di ' + U.formatTime(state.time) + '.');
 }
 
+function renderTextLane() {
+  const lane = $('textLane'); if (!lane) return; lane.innerHTML = '';
+  if (!state.overlays.length) { lane.innerHTML = '<span class="lane-empty">Jalur teks kosong</span>'; return; }
+  const dur = Math.max(total(), 1);
+  for (const ov of state.overlays) {
+    const b = document.createElement('div'); b.className = 'text-block';
+    b.style.left = (ov.start / dur * 100) + '%';
+    b.style.width = Math.max(4, ov.duration / dur * 100) + '%';
+    b.textContent = ov.text; b.title = ov.text + ' • ' + U.formatTime(ov.start);
+    lane.appendChild(b);
+  }
+}
 function renderOverlays() {
+  renderTextLane();
   const list = $('overlayList'); list.innerHTML = '';
   state.overlays.forEach((ov, i) => {
     const div = document.createElement('div'); div.className = 'overlay-item';
     div.innerHTML = '<span></span><button title="Hapus">✕</button>';
     div.querySelector('span').textContent = ov.text + ' • ' + U.formatTime(ov.start);
-    div.querySelector('button').onclick = () => { state.overlays.splice(i, 1); renderOverlays(); draw(); };
+    div.querySelector('button').onclick = () => { pushHistory(); state.overlays.splice(i, 1); renderOverlays(); draw(); };
     list.appendChild(div);
   });
 }
 function addOverlay(text, size) {
   if (!text.trim()) { setStatus('Tulis teksnya dulu ya.'); return; }
+  pushHistory();
   state.overlays.push({
     text: text.trim(), color: $('textColor').value, size: size || Number($('textSize').value),
     y: Number($('textY').value), start: state.time, duration: Math.max(2, Math.min(6, total() - state.time || 3)),
@@ -343,17 +377,17 @@ document.querySelectorAll('[data-tool]').forEach(btn => btn.onclick = () => {
   if (tool === 'media') { $('fileInput').click(); }
   else if (tool === 'text') { $('textInput').focus(); }
   else if (tool === 'sticker') addOverlay(stickers[stickerIndex++ % stickers.length], 92);
-  else if (tool === 'filter') { $('filter').focus(); setStatus('Pilih filter di panel Properti klip.'); }
-  else if (tool === 'music') { $('fileInput').click(); setStatus('Pilih file musik, lalu tekan ♪ pada medianya.'); }
+  else if (tool === 'filter') { const b = document.querySelector('[data-filter]'); if (b) b.focus(); setStatus('Pilih thumbnail filter di panel Properti klip.'); }
+  else if (tool === 'music') { $('fileInput').click(); setStatus('Pilih file musik, lalu tekan tombol musik pada medianya.'); }
   else if (tool === 'split') splitAtPlayhead();
   else if (tool === 'ratio') setStatus('Pilih rasio di atas pratinjau: 9:16, 16:9, 1:1, atau 4:5.');
 });
 
 $('trimIn').addEventListener('input', (e) => { const c = selected(); if (!c) return; c.trimIn = Math.min(Number(e.target.value), c.trimOut - 0.1); syncProps(); renderTimeline(); draw(); });
 $('trimOut').addEventListener('input', (e) => { const c = selected(); if (!c) return; c.trimOut = Math.max(Number(e.target.value), c.trimIn + 0.1); syncProps(); renderTimeline(); draw(); });
-$('speed').addEventListener('change', (e) => { const c = selected(); if (c) { c.speed = Number(e.target.value); renderTimeline(); } });
-$('filter').addEventListener('change', (e) => { const c = selected(); if (c) { c.filter = e.target.value; draw(); } });
-$('clipVolume').addEventListener('input', (e) => { const c = selected(); if (c) { c.volume = e.target.value / 100; syncMediaPlayback(); } });
+$('speed').addEventListener('change', (e) => { const c = selected(); if (c) { pushHistory(); c.speed = Number(e.target.value); renderTimeline(); } });
+document.querySelectorAll('[data-filter]').forEach(btn => btn.onclick = () => { const c = selected(); if (!c) { setStatus('Pilih klip dulu untuk memakai filter.'); return; } pushHistory(); c.filter = btn.dataset.filter; syncProps(); draw(); });
+$('clipVolume').addEventListener('input', (e) => { $('clipVolumeVal').textContent = e.target.value + '%'; const c = selected(); if (c) { c.volume = e.target.value / 100; syncMediaPlayback(); } });
 $('imageDuration').addEventListener('change', (e) => {
   const c = selected(); if (!c || c.type !== 'image') return;
   c.duration = U.clamp(Number(e.target.value) || 3, 1, 30); c.trimIn = 0; c.trimOut = c.duration;
@@ -361,19 +395,19 @@ $('imageDuration').addEventListener('change', (e) => {
 });
 $('btnSplit').onclick = splitAtPlayhead;
 $('btnDuplicate').onclick = () => {
-  const c = selected(); if (!c) return;
+  const c = selected(); if (!c) return; pushHistory();
   const copy = { ...c, id: uid++ };
   state.clips.splice(state.clips.indexOf(c) + 1, 0, copy); state.selectedId = copy.id;
   renderTimeline(); syncProps();
 };
 $('btnDelete').onclick = () => {
-  const c = selected(); if (!c) return;
+  const c = selected(); if (!c) return; pushHistory();
   state.clips = state.clips.filter(x => x.id !== c.id);
   state.selectedId = state.clips[0] ? state.clips[0].id : null;
   renderTimeline(); syncProps(); draw();
 };
 const move = (dir) => {
-  const c = selected(); if (!c) return;
+  const c = selected(); if (!c) return; pushHistory();
   const i = state.clips.indexOf(c), j = i + dir;
   if (j < 0 || j >= state.clips.length) return;
   [state.clips[i], state.clips[j]] = [state.clips[j], state.clips[i]];
@@ -387,7 +421,23 @@ $('btnExport').onclick = exportVideo;
 document.addEventListener('keydown', (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if (e.code === 'Space') { e.preventDefault(); state.playing ? pause() : play(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
   if (e.key === 'Delete' || e.key === 'Backspace') $('btnDelete').click();
 });
 $('year').textContent = new Date().getFullYear();
 renderBin(); renderTimeline(); draw();
+
+/* Nilai slider, zoom, undo/redo, hapus klip */
+const syncSliderVals = () => {
+  $('textSizeVal').textContent = $('textSize').value + ' px';
+  $('textYVal').textContent = $('textY').value + '%';
+  $('musicVolumeVal').textContent = $('musicVolume').value + '%';
+};
+['textSize','textY','musicVolume'].forEach(id => $(id).addEventListener('input', syncSliderVals));
+syncSliderVals();
+$('timelineZoom').addEventListener('input', (e) => { state.zoom = Number(e.target.value); $('zoomVal').textContent = state.zoom + ' px/dtk'; renderTimeline(); });
+$('btnUndo').onclick = undo;
+$('btnRedo').onclick = redo;
+$('btnDeleteClip').onclick = () => $('btnDelete').click();
+syncHistoryButtons();
