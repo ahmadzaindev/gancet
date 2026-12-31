@@ -10,41 +10,54 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="logo">G</span><div><strong>GANCET</strong><small>Editor video tanpa watermark</small></div></div>
+  <div class="brand">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+    <div class="brand-text"><strong>GANCET</strong><small>Editor video tanpa watermark</small></div>
+    <span class="badge">GRATIS</span>
+  </div>
+  <div class="project-name">Proyek tanpa judul <span>• tersimpan di perangkat</span></div>
   <div class="top-actions">
     <button id="btnDemo" class="btn ghost">▶ Contoh</button>
-    <label class="btn primary file-btn">＋ Impor media<input id="fileInput" type="file" accept="video/*,image/*,audio/*" multiple hidden></label>
-    <button id="btnExport" class="btn export">⬇ Ekspor tanpa watermark</button>
+    <label class="btn soft file-btn">＋ Impor media<input id="fileInput" type="file" accept="video/*,image/*,audio/*" multiple hidden></label>
+    <button id="btnExport" class="btn export">⬇ Ekspor</button>
   </div>
 </header>
 
 <main class="layout">
+  <nav class="rail" aria-label="Alat">
+    <button data-tool="media" class="rail-btn active"><span>▦</span><small>Media</small></button>
+    <button data-tool="text" class="rail-btn"><span>T</span><small>Teks</small></button>
+    <button data-tool="sticker" class="rail-btn"><span>★</span><small>Stiker</small></button>
+    <button data-tool="filter" class="rail-btn"><span>◐</span><small>Filter</small></button>
+    <button data-tool="music" class="rail-btn"><span>♪</span><small>Musik</small></button>
+    <button data-tool="split" class="rail-btn"><span>✂</span><small>Belah</small></button>
+    <button data-tool="ratio" class="rail-btn"><span>▭</span><small>Rasio</small></button>
+  </nav>
+
   <aside class="panel bin">
-    <h2>Media</h2>
-    <div id="dropZone" class="drop">Tarik video / foto / musik ke sini<br><small>atau tekan Impor media</small></div>
-    <div id="mediaBin" class="media-bin"><p class="empty">Belum ada media. Impor video pertamamu, lalu tekan ＋ untuk masuk timeline.</p></div>
-    <h2>Alat cepat</h2>
-    <div class="tools">
-      <button data-tool="text">T<br><small>Teks</small></button>
-      <button data-tool="sticker">★<br><small>Stiker</small></button>
-      <button data-tool="filter">◐<br><small>Filter</small></button>
-      <button data-tool="music">♪<br><small>Musik</small></button>
-      <button data-tool="split">✂<br><small>Belah</small></button>
-      <button data-tool="ratio">▭<br><small>Rasio</small></button>
+    <div class="panel-head"><h2>Media proyek</h2><span class="chip">Lokal</span></div>
+    <div id="dropZone" class="drop">
+      <div class="drop-icon">⇪</div>
+      <strong>Tarik video, foto, atau musik</strong>
+      <small>atau klik untuk memilih dari perangkat</small>
     </div>
-    <p class="note">Semua proses di perangkatmu. File tidak diunggah ke server.</p>
+    <div id="mediaBin" class="media-bin"><p class="empty">Belum ada media.<br>Impor video pertamamu, lalu tekan ＋ untuk masuk timeline.</p></div>
+    <div class="privacy"><span>🔒</span><p><strong>Privat &amp; aman</strong><br>Semua proses di perangkatmu. File tidak diunggah ke server.</p></div>
   </aside>
 
   <section class="stage">
-    <div class="ratio-bar" role="group" aria-label="Rasio video">
-      <button data-ratio="9:16" class="active">9:16</button>
-      <button data-ratio="16:9">16:9</button>
-      <button data-ratio="1:1">1:1</button>
-      <button data-ratio="4:5">4:5</button>
+    <div class="stage-head">
+      <div class="ratio-bar" role="group" aria-label="Rasio video">
+        <button data-ratio="9:16" class="active">9:16</button>
+        <button data-ratio="16:9">16:9</button>
+        <button data-ratio="1:1">1:1</button>
+        <button data-ratio="4:5">4:5</button>
+      </div>
+      <span class="stage-label">Pratinjau</span>
     </div>
     <div class="preview-wrap"><canvas id="preview" width="720" height="1280"></canvas></div>
     <div class="transport">
-      <button id="btnStart" title="Ke awal">⏮</button>
+      <button id="btnStart" class="icon-btn" title="Ke awal">⏮</button>
       <button id="btnPlay" class="play" title="Putar / jeda (Spasi)">▶</button>
       <span id="timeLabel">00:00.00 / 00:00.00</span>
       <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Geser waktu">
@@ -54,27 +67,33 @@
   </section>
 
   <aside class="panel props">
-    <h2>Properti klip</h2>
-    <div id="noSelection" class="empty">Pilih klip di timeline untuk mengatur potongan, kecepatan, filter, dan suara.</div>
+    <div class="panel-head"><h2>Properti</h2><span class="chip">Klip</span></div>
+    <div id="noSelection" class="empty-box">
+      <div class="empty-icon">✦</div>
+      <strong>Belum ada klip dipilih</strong>
+      <p>Pilih klip di timeline untuk mengatur potongan, kecepatan, filter, dan suara.</p>
+    </div>
     <div id="clipProps" hidden>
       <p id="clipName" class="clip-name"></p>
-      <label>Potong awal <span id="trimInVal"></span><input id="trimIn" type="range" min="0" max="100" step="0.1" value="0"></label>
-      <label>Potong akhir <span id="trimOutVal"></span><input id="trimOut" type="range" min="0" max="100" step="0.1" value="100"></label>
-      <label>Kecepatan
-        <select id="speed"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
-      </label>
-      <label>Filter
-        <select id="filter">
-          <option value="none">Asli</option><option value="vivid">Cerah</option><option value="warm">Hangat sore</option>
-          <option value="cool">Sejuk</option><option value="bw">Hitam putih</option><option value="vintage">Vintage</option>
-          <option value="dramatic">Dramatis</option>
-        </select>
-      </label>
+      <label>Potong awal <span id="trimInVal" class="val"></span><input id="trimIn" type="range" min="0" max="100" step="0.1" value="0"></label>
+      <label>Potong akhir <span id="trimOutVal" class="val"></span><input id="trimOut" type="range" min="0" max="100" step="0.1" value="100"></label>
+      <div class="row">
+        <label>Kecepatan
+          <select id="speed"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+        </label>
+        <label>Filter
+          <select id="filter">
+            <option value="none">Asli</option><option value="vivid">Cerah</option><option value="warm">Hangat sore</option>
+            <option value="cool">Sejuk</option><option value="bw">Hitam putih</option><option value="vintage">Vintage</option>
+            <option value="dramatic">Dramatis</option>
+          </select>
+        </label>
+      </div>
       <label>Volume klip <input id="clipVolume" type="range" min="0" max="100" value="100"></label>
       <label>Durasi foto (detik) <input id="imageDuration" type="number" min="1" max="30" step="0.5" value="3"></label>
       <div class="row">
-        <button id="btnSplit" class="btn ghost">✂ Belah di playhead</button>
-        <button id="btnDuplicate" class="btn ghost">⧉ Gandakan</button>
+        <button id="btnSplit" class="btn soft">✂ Belah</button>
+        <button id="btnDuplicate" class="btn soft">⧉ Gandakan</button>
       </div>
       <div class="row">
         <button id="btnLeft" class="btn ghost">← Geser</button>
@@ -83,7 +102,8 @@
       </div>
     </div>
 
-    <h2>Teks &amp; stiker</h2>
+    <div class="divider"></div>
+    <div class="panel-head"><h2>Teks &amp; stiker</h2></div>
     <label>Isi teks<input id="textInput" type="text" placeholder="Tulis judul / caption…" maxlength="90"></label>
     <div class="row">
       <label>Warna<input id="textColor" type="color" value="#ffffff"></label>
@@ -92,11 +112,12 @@
     <label>Posisi tegak<input id="textY" type="range" min="8" max="94" value="82"></label>
     <div class="row">
       <button id="btnAddText" class="btn primary">＋ Tambah teks</button>
-      <button id="btnAddSticker" class="btn ghost">★ Stiker</button>
+      <button id="btnAddSticker" class="btn soft">★ Stiker</button>
     </div>
     <div id="overlayList" class="overlay-list"></div>
 
-    <h2>Musik latar</h2>
+    <div class="divider"></div>
+    <div class="panel-head"><h2>Musik latar</h2></div>
     <p id="musicName" class="empty">Belum ada musik. Impor file audio, lalu tekan ♪ pada medianya.</p>
     <label>Volume musik<input id="musicVolume" type="range" min="0" max="100" value="45"></label>
   </aside>
@@ -104,15 +125,20 @@
 
 <section class="timeline-panel">
   <div class="timeline-head">
-    <strong>Timeline</strong><span id="timelineInfo">0 klip</span>
+    <strong>Timeline</strong><span id="timelineInfo" class="chip">0 klip</span>
     <span class="hint">Klik klip untuk memilih • klik penggaris untuk melompat • Spasi putar/jeda</span>
   </div>
-  <div id="ruler" class="ruler"><div id="playhead" class="playhead"></div></div>
-  <div id="timeline" class="timeline"><p class="empty">Timeline kosong — tambahkan media dari panel kiri.</p></div>
-  <div id="audioLane" class="audio-lane">♪ Jalur musik kosong</div>
+  <div class="timeline-body">
+    <div class="track-labels"><span>Video</span><span>Musik</span></div>
+    <div class="timeline-main">
+      <div id="ruler" class="ruler"><div id="playhead" class="playhead"></div></div>
+      <div id="timeline" class="timeline"><p class="empty">Timeline kosong — tambahkan media dari panel kiri.</p></div>
+      <div id="audioLane" class="audio-lane">♪ Jalur musik kosong</div>
+    </div>
+  </div>
 </section>
 
-<footer>Gancet dibuat untuk kreator Indonesia • Ekspor WebM tanpa watermark • <span id="year"></span></footer>
+<footer>Gancet untuk kreator Indonesia • Ekspor tanpa watermark • <span id="year"></span></footer>
 <script src="utils.js"></script>
 <script src="app.js"></script>
 </body>

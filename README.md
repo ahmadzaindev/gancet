@@ -7,7 +7,7 @@ ekspor **tanpa watermark**, tanpa unggah file ke server — semua proses di pera
 > video mobile (potong, gabung, teks, filter, musik), tetapi kode, nama, dan tampilannya
 > dibuat sendiri — bukan salinan kode/merek aplikasi lain.
 
-![Gambaran Gancet](render/gambaran-gancet.png)
+![Gambaran Gancet](render/gambaran-gancet-ui-baru.png)
 
 ## Fitur
 

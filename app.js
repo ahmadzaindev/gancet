@@ -339,7 +339,9 @@ document.querySelectorAll('[data-ratio]').forEach(btn => btn.onclick = () => {
 });
 document.querySelectorAll('[data-tool]').forEach(btn => btn.onclick = () => {
   const tool = btn.dataset.tool;
-  if (tool === 'text') { $('textInput').focus(); }
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b === btn));
+  if (tool === 'media') { $('fileInput').click(); }
+  else if (tool === 'text') { $('textInput').focus(); }
   else if (tool === 'sticker') addOverlay(stickers[stickerIndex++ % stickers.length], 92);
   else if (tool === 'filter') { $('filter').focus(); setStatus('Pilih filter di panel Properti klip.'); }
   else if (tool === 'music') { $('fileInput').click(); setStatus('Pilih file musik, lalu tekan ♪ pada medianya.'); }
