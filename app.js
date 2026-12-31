@@ -39,7 +39,7 @@ function makeMedia(file) {
     item.el.src = url; item.el.preload = 'auto'; item.el.playsInline = true; item.el.crossOrigin = 'anonymous';
     item.el.addEventListener('loadedmetadata', () => { item.duration = item.el.duration || 0; renderBin(); });
   } else if (type === 'image') {
-    item.el = new Image(); item.el.src = url;
+    item.el = new Image(); item.el.addEventListener('load', () => draw()); item.el.src = url;
   } else {
     item.el = document.createElement('audio'); item.el.src = url; item.el.preload = 'auto';
     item.el.addEventListener('loadedmetadata', () => { item.duration = item.el.duration || 0; renderBin(); });
@@ -64,6 +64,7 @@ function renderBin() {
   bin.innerHTML = '';
   for (const item of state.media) {
     const div = document.createElement('div'); div.className = 'media-item';
+    div.title = item.name;
     const thumb = item.type === 'video' ? '<video src="' + item.url + '" muted preload="metadata"></video>'
       : item.type === 'image' ? '<img src="' + item.url + '" alt="">' : '<div class="thumb-audio">' + svgIcon('music') + '</div>';
     div.innerHTML = thumb + '<div><p></p><small>' + item.type + (item.duration ? ' • ' + U.formatTime(item.duration) : '') + '</small></div>';
@@ -71,6 +72,7 @@ function renderBin() {
     const btn = document.createElement('button');
     btn.innerHTML = svgIcon(item.type === 'audio' ? 'music' : 'plus');
     btn.title = item.type === 'audio' ? 'Jadikan musik latar' : 'Tambah ke timeline';
+    btn.setAttribute('aria-label', btn.title + ': ' + item.name);
     btn.onclick = () => item.type === 'audio' ? setMusic(item) : addClip(item);
     div.appendChild(btn); bin.appendChild(div);
   }
@@ -98,15 +100,25 @@ function setMusic(item) {
 function renderRuler() {
   const box = $('rulerLabels'); if (!box) return; box.innerHTML = '';
   const dur = Math.max(total(), 1);
-  const step = dur <= 12 ? 1 : dur <= 60 ? 5 : dur <= 300 ? 30 : 60;
+  const width = Math.max(120, $('ruler').clientWidth || 600);
+  const base = dur <= 12 ? 1 : dur <= 60 ? 5 : dur <= 300 ? 30 : 60;
+  const needed = dur * 76 / width;
+  const step = [base, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200, 3600].sort((a,b)=>a-b).find(v => v >= base && v >= needed) || Math.ceil(needed);
+  let lastEnd = -Infinity;
   for (let t = 0; t <= dur; t += step) {
     const s = document.createElement('span');
-    s.style.left = (t / dur * 100) + '%'; s.textContent = U.formatTime(t);
+    const left = U.clamp(t / dur * width + 8, 8, Math.max(8, width - 54));
+    if (left < lastEnd + 8) continue;
+    s.style.left = left + 'px'; s.style.transform = 'none';
+    s.textContent = U.formatTime(t);
     box.appendChild(s);
+    lastEnd = left + 46;
   }
 }
+window.addEventListener('resize', renderRuler);
 function renderTimeline() {
   renderRuler(); renderTextLane();
+  $('btnDeleteClip').disabled = !selected();
   const tl = $('timeline');
   $('timelineInfo').textContent = state.clips.length + ' klip • ' + U.formatTime(total());
   if (!state.clips.length) { tl.innerHTML = '<p class="empty">Timeline kosong — tambahkan media dari panel kiri.</p>'; return; }
@@ -247,8 +259,12 @@ function tick(ts) {
 function play() {
   if (!total()) { setStatus('Tambahkan media dulu, atau tekan Contoh.'); return; }
   if (state.time >= total() - 0.01) state.time = 0;
-  state.playing = true; state.lastTick = performance.now();
-  syncMediaPlayback(); requestAnimationFrame(tick); updateTransport();
+  const alreadyPlaying = state.playing;
+  state.playing = true;
+  if (!alreadyPlaying) state.lastTick = performance.now();
+  syncMediaPlayback();
+  if (!alreadyPlaying) requestAnimationFrame(tick);
+  updateTransport();
 }
 function pause() { state.playing = false; syncMediaPlayback(); draw(); }
 
@@ -283,6 +299,7 @@ function renderOverlays() {
     const div = document.createElement('div'); div.className = 'overlay-item';
     div.innerHTML = '<span></span><button title="Hapus">✕</button>';
     div.querySelector('span').textContent = ov.text + ' • ' + U.formatTime(ov.start);
+    div.querySelector('button').setAttribute('aria-label', 'Hapus ' + ov.text);
     div.querySelector('button').onclick = () => { pushHistory(); state.overlays.splice(i, 1); renderOverlays(); draw(); };
     list.appendChild(div);
   });
@@ -348,6 +365,9 @@ function saveExport() {
 $('fileInput').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
 const dz = $('dropZone');
 dz.addEventListener('click', () => $('fileInput').click());
+dz.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.code === 'Space') { e.preventDefault(); e.stopPropagation(); $('fileInput').click(); }
+});
 ['dragover', 'dragenter'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('over'); }));
 dz.addEventListener('drop', (e) => addFiles(e.dataTransfer.files));
@@ -373,14 +393,18 @@ document.querySelectorAll('[data-ratio]').forEach(btn => btn.onclick = () => {
 });
 document.querySelectorAll('[data-tool]').forEach(btn => btn.onclick = () => {
   const tool = btn.dataset.tool;
-  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('[data-tool]').forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
+  const reveal = (el) => { if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); };
   if (tool === 'media') { $('fileInput').click(); }
   else if (tool === 'text') { $('textInput').focus(); }
   else if (tool === 'sticker') addOverlay(stickers[stickerIndex++ % stickers.length], 92);
-  else if (tool === 'filter') { const b = document.querySelector('[data-filter]'); if (b) b.focus(); setStatus('Pilih thumbnail filter di panel Properti klip.'); }
+  else if (tool === 'filter') {
+    if (selected()) { reveal(document.querySelector('.filter-field')); document.querySelector('[data-filter]').focus({ preventScroll: true }); setStatus('Pilih thumbnail filter di panel Properti klip.'); }
+    else setStatus('Pilih klip di timeline dulu untuk memakai filter.');
+  }
   else if (tool === 'music') { $('fileInput').click(); setStatus('Pilih file musik, lalu tekan tombol musik pada medianya.'); }
   else if (tool === 'split') splitAtPlayhead();
-  else if (tool === 'ratio') setStatus('Pilih rasio di atas pratinjau: 9:16, 16:9, 1:1, atau 4:5.');
+  else if (tool === 'ratio') { reveal(document.querySelector('.stage-head')); setStatus('Pilih rasio di atas pratinjau: 9:16, 16:9, 1:1, atau 4:5.'); }
 });
 
 $('trimIn').addEventListener('input', (e) => { const c = selected(); if (!c) return; c.trimIn = Math.min(Number(e.target.value), c.trimOut - 0.1); syncProps(); renderTimeline(); draw(); });
@@ -441,3 +465,5 @@ $('btnUndo').onclick = undo;
 $('btnRedo').onclick = redo;
 $('btnDeleteClip').onclick = () => $('btnDelete').click();
 syncHistoryButtons();
+
+document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains('active'))));

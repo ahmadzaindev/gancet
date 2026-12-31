@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#080a0f">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gancet — Editor Video Tanpa Watermark</title>
 <meta name="description" content="Gancet: editor video web gratis, ekspor tanpa watermark. Potong, gabung, teks, filter, musik, rasio 9:16 / 16:9 / 1:1.">
@@ -57,7 +58,7 @@
 
   <aside class="panel bin">
     <div class="panel-head"><h2>Media proyek</h2><span class="chip">Lokal</span></div>
-    <div id="dropZone" class="drop">
+    <div id="dropZone" class="drop" role="button" tabindex="0" aria-label="Impor video, foto, atau musik">
       <div class="drop-icon"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg></div>
       <strong>Tarik video, foto, atau musik</strong>
       <small>atau klik untuk memilih dari perangkat</small>
@@ -82,9 +83,9 @@
       <button id="btnPlay" class="play" title="Putar / jeda (Spasi)" aria-label="Putar atau jeda"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
       <span id="timeLabel">00:00.00 / 00:00.00</span>
       <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Geser waktu">
-      <label class="vol"><svg class="ic" aria-hidden="true"><use href="#i-vol"/></svg><input id="masterVolume" type="range" min="0" max="100" value="90"></label>
+      <label class="vol"><svg class="ic" aria-hidden="true"><use href="#i-vol"/></svg><input id="masterVolume" aria-label="Volume utama" type="range" min="0" max="100" value="90"></label>
     </div>
-    <div id="exportStatus" class="export-status" hidden></div>
+    <div id="exportStatus" class="export-status" role="status" aria-live="polite" hidden></div>
   </section>
 
   <aside class="panel props">
@@ -160,7 +161,7 @@
   </div>
 </section>
 
-<footer>Gancet untuk kreator Indonesia • Ekspor tanpa watermark • <span id="year"></span></footer>
+<footer><span>Gancet untuk kreator Indonesia</span><span>Ekspor tanpa watermark • <span id="year"></span></span><span>Dibuat oleh <strong>AHMAD ZAIN</strong></span></footer>
 <script src="utils.js"></script>
 <script src="app.js"></script>
 </body>
