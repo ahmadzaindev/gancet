@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gancet — Editor Video Tanpa Watermark</title>
+<meta name="description" content="Gancet: editor video web gratis, ekspor tanpa watermark. Potong, gabung, teks, filter, musik, rasio 9:16 / 16:9 / 1:1.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">G</span><div><strong>GANCET</strong><small>Editor video tanpa watermark</small></div></div>
+  <div class="top-actions">
+    <button id="btnDemo" class="btn ghost">▶ Contoh</button>
+    <label class="btn primary file-btn">＋ Impor media<input id="fileInput" type="file" accept="video/*,image/*,audio/*" multiple hidden></label>
+    <button id="btnExport" class="btn export">⬇ Ekspor tanpa watermark</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="panel bin">
+    <h2>Media</h2>
+    <div id="dropZone" class="drop">Tarik video / foto / musik ke sini<br><small>atau tekan Impor media</small></div>
+    <div id="mediaBin" class="media-bin"><p class="empty">Belum ada media. Impor video pertamamu, lalu tekan ＋ untuk masuk timeline.</p></div>
+    <h2>Alat cepat</h2>
+    <div class="tools">
+      <button data-tool="text">T<br><small>Teks</small></button>
+      <button data-tool="sticker">★<br><small>Stiker</small></button>
+      <button data-tool="filter">◐<br><small>Filter</small></button>
+      <button data-tool="music">♪<br><small>Musik</small></button>
+      <button data-tool="split">✂<br><small>Belah</small></button>
+      <button data-tool="ratio">▭<br><small>Rasio</small></button>
+    </div>
+    <p class="note">Semua proses di perangkatmu. File tidak diunggah ke server.</p>
+  </aside>
+
+  <section class="stage">
+    <div class="ratio-bar" role="group" aria-label="Rasio video">
+      <button data-ratio="9:16" class="active">9:16</button>
+      <button data-ratio="16:9">16:9</button>
+      <button data-ratio="1:1">1:1</button>
+      <button data-ratio="4:5">4:5</button>
+    </div>
+    <div class="preview-wrap"><canvas id="preview" width="720" height="1280"></canvas></div>
+    <div class="transport">
+      <button id="btnStart" title="Ke awal">⏮</button>
+      <button id="btnPlay" class="play" title="Putar / jeda (Spasi)">▶</button>
+      <span id="timeLabel">00:00.00 / 00:00.00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Geser waktu">
+      <label class="vol">🔊 <input id="masterVolume" type="range" min="0" max="100" value="90"></label>
+    </div>
+    <div id="exportStatus" class="export-status" hidden></div>
+  </section>
+
+  <aside class="panel props">
+    <h2>Properti klip</h2>
+    <div id="noSelection" class="empty">Pilih klip di timeline untuk mengatur potongan, kecepatan, filter, dan suara.</div>
+    <div id="clipProps" hidden>
+      <p id="clipName" class="clip-name"></p>
+      <label>Potong awal <span id="trimInVal"></span><input id="trimIn" type="range" min="0" max="100" step="0.1" value="0"></label>
+      <label>Potong akhir <span id="trimOutVal"></span><input id="trimOut" type="range" min="0" max="100" step="0.1" value="100"></label>
+      <label>Kecepatan
+        <select id="speed"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+      </label>
+      <label>Filter
+        <select id="filter">
+          <option value="none">Asli</option><option value="vivid">Cerah</option><option value="warm">Hangat sore</option>
+          <option value="cool">Sejuk</option><option value="bw">Hitam putih</option><option value="vintage">Vintage</option>
+          <option value="dramatic">Dramatis</option>
+        </select>
+      </label>
+      <label>Volume klip <input id="clipVolume" type="range" min="0" max="100" value="100"></label>
+      <label>Durasi foto (detik) <input id="imageDuration" type="number" min="1" max="30" step="0.5" value="3"></label>
+      <div class="row">
+        <button id="btnSplit" class="btn ghost">✂ Belah di playhead</button>
+        <button id="btnDuplicate" class="btn ghost">⧉ Gandakan</button>
+      </div>
+      <div class="row">
+        <button id="btnLeft" class="btn ghost">← Geser</button>
+        <button id="btnRight" class="btn ghost">Geser →</button>
+        <button id="btnDelete" class="btn danger">Hapus</button>
+      </div>
+    </div>
+
+    <h2>Teks &amp; stiker</h2>
+    <label>Isi teks<input id="textInput" type="text" placeholder="Tulis judul / caption…" maxlength="90"></label>
+    <div class="row">
+      <label>Warna<input id="textColor" type="color" value="#ffffff"></label>
+      <label>Ukuran<input id="textSize" type="range" min="28" max="110" value="56"></label>
+    </div>
+    <label>Posisi tegak<input id="textY" type="range" min="8" max="94" value="82"></label>
+    <div class="row">
+      <button id="btnAddText" class="btn primary">＋ Tambah teks</button>
+      <button id="btnAddSticker" class="btn ghost">★ Stiker</button>
+    </div>
+    <div id="overlayList" class="overlay-list"></div>
+
+    <h2>Musik latar</h2>
+    <p id="musicName" class="empty">Belum ada musik. Impor file audio, lalu tekan ♪ pada medianya.</p>
+    <label>Volume musik<input id="musicVolume" type="range" min="0" max="100" value="45"></label>
+  </aside>
+</main>
+
+<section class="timeline-panel">
+  <div class="timeline-head">
+    <strong>Timeline</strong><span id="timelineInfo">0 klip</span>
+    <span class="hint">Klik klip untuk memilih • klik penggaris untuk melompat • Spasi putar/jeda</span>
+  </div>
+  <div id="ruler" class="ruler"><div id="playhead" class="playhead"></div></div>
+  <div id="timeline" class="timeline"><p class="empty">Timeline kosong — tambahkan media dari panel kiri.</p></div>
+  <div id="audioLane" class="audio-lane">♪ Jalur musik kosong</div>
+</section>
+
+<footer>Gancet dibuat untuk kreator Indonesia • Ekspor WebM tanpa watermark • <span id="year"></span></footer>
+<script src="utils.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
